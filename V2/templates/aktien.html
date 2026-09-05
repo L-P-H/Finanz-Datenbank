@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="icon" href="/favicon.ico"> -->
+    <title>Aktien 📈</title>
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: 2rem 1rem;
+        }
+        .wrap { max-width: 1920px; margin: 0 auto; }
+        .topbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte); padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: #93c5fd; color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+        .platzhalter {
+            background: var(--karte); border: 1px dashed var(--muted); border-radius: 12px;
+            padding: 3rem 2rem; text-align: center; color: var(--text); margin-top: 1rem;
+        }
+        .platzhalter .icon { font-size: 3rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <a class="zurueck" href="{{ url_for('uebersicht') }}">← Übersicht</a>
+        <h1>Aktien 📈</h1>
+    </div>
+    <div class="platzhalter">
+        <div class="icon">📈</div>
+        <p>Hier entsteht die Aktienverwaltung.<br>Bereich noch in Arbeit.</p>
+    </div>
+</div>
+</body>
+</html>

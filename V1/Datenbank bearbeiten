@@ -1,0 +1,1 @@
+INSERT INTO "main"."Girokonto" ("datum", "name", "kategorie", "betrag_cent", "notiz") VALUES ('2026-09-05', 'Test', 'Test', 500, '');

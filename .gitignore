@@ -1,6 +1,7 @@
 __pycache__/
-.pyc
-.db
+*.pyc
+*.db
+*.env
 
 # OS generated files #
 ######################

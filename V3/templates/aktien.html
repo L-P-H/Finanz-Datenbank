@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="icon" href="/favicon.ico"> -->
+    <title>{{kontoart.art}} {{kontoart.icon}}</title>
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+        .wrap { max-width: 2048px; margin: 0 auto; }
+        .topbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte);
+            padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: var(--text); color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+        /* Salden-Karten */
+        .karten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .karte {
+            background: var(--karte); border: 1px solid var(--rand);
+            border-radius: 12px; padding: 1rem 1.25rem;
+        }
+        .karte .label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+        .karte .wert { font-size: 1.5rem; font-weight: 700; margin-top: .25rem; }
+        .pos { color: var(--gruen); }
+        .neg { color: var(--rot); }
+        /* Formular */
+        form.erfassen {
+            background: var(--karte); border: 1px solid var(--rand);
+            border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;
+            display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: .75rem; align-items: end;
+        }
+        form.erfassen label { display: flex; flex-direction: column; font-size: .78rem; color: var(--muted); gap: .3rem; }
+        input {
+            padding: .55rem .6rem; border: 1px solid var(--rand);
+            border-radius: 8px; font-size: .95rem; background: #000000; color: var(--text);
+        }
+        input:focus { outline: 2px solid #fff; border-color: #fff; }
+        button {
+            padding: .6rem 1rem; border: none; border-radius: 8px;
+            background: #2563eb; color: #ffffff; font-weight: 600; cursor: pointer; font-size: .95rem;
+        }
+        button:hover { background: #1d4ed8; }
+        .del-btn { background: transparent; color: var(--rot); padding: .3rem .5rem; font-size: 1rem; }
+        .del-btn:hover { background: #fee2e2; }
+        /* Tabelle */
+        table { width: 100%; border-collapse: collapse; background: var(--karte);
+                border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; }
+        th, td { padding: .7rem .85rem; text-align: left; border-bottom: 1px solid var(--rand); font-size: .92rem; }
+        th { background: var(--karte); color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: .74rem; letter-spacing: .03em; }
+        tr:last-child td { border-bottom: none; }
+        td.betrag { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+        .badge.ein { background: #dcfce7; color: var(--gruen); }
+        .badge.aus { background: #fee2e2; color: var(--rot); }
+        .leer { text-align: center; color: var(--muted); padding: 2rem; }
+        /* Flash-Meldungen */
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok    { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error { background: #fee2e2; color: #991b1b; }
+        @media (max-width: 720px) {
+            .karten { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 1300px) {
+            form.erfassen { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+        }
+        @media (max-width: 700px) {
+            form.erfassen { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+        }
+        @media (max-width: 500px) {
+            form.erfassen { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <a class="zurueck" href="{{ url_for('uebersicht') }}">← Übersicht</a>
+        <h1>{{kontoart.name}} {{kontoart.icon}}</h1>
+        <!-- <a class="zurueck" href="{{ url_for('aktien_konfig.aktien_konfig') }}">Konfiguration →</a> -->
+    </div>
+
+    <!-- Flash-Meldungen -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for kategorie, text in messages %}
+            <div class="flash {{ kategorie }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Salden-Übersicht -->
+    <div class="karten">
+        <div class="karte">
+            <div class="label">Käufe</div>
+            <div class="wert pos">{{ käufe | template_euro }}</div>
+        </div>
+        <div class="karte">
+            <div class="label">Verkäufe</div>
+            <div class="wert neg">{{ verkäufe | template_euro }}</div>
+        </div>
+        <div class="karte">
+            <div class="label">Saldo</div>
+            <div class="wert {{ 'pos' if saldo >= 0 else 'neg' }}">{{ saldo | template_euro }}</div>
+        </div>
+    </div>
+
+    <!-- Erfassungs-Formular: ID, Datum, Name, WKN, Art, Gesamtsumme, Menge, Notiz -->
+    <form class="erfassen" action="{{ url_for('aktien.aktien_hinzufuegen') }}" method="post">
+        <label>ID
+            <input type="number" name="id" placeholder="z. B. 1" optional>
+        </label>
+        <label>Datum
+            <input type="date" name="datum" optional>
+        </label>
+        <label>Name
+            <input type="text" name="name" list="name" placeholder="z. B. BASF" optional>
+            <datalist id="name">
+                <option value="" disabled selected>Bitte wählen...</option>
+                {% for a in aktien_info %}
+                    <option value="{{a.name}}">
+                {% endfor %}
+            </datalist>
+        </label>
+        <label>WKN
+            <input type="text" name="wkn" placeholder="z. B. BASF11" optional>
+        </label>
+        <label>Art
+            <input type="text" name="art" list="art" placeholder="z. B. Aktie" optional>
+            <datalist id="art">
+                <option value="" disabled selected>Bitte wählen...</option>
+                <option value="Aktie">
+                <option value="ETF">
+                <option value="Fond">
+            </datalist>
+        </label>
+        <label>Gesamtsumme (€)
+            <input type="number" name="gesamtsumme" placeholder="-120,50" step="any" optional>
+        </label>
+        <label>Menge
+            <input type="number" name="menge" placeholder="0,123" min="0.001" step="any" optional>
+        </label>
+        <label>Notiz
+            <input type="text" name="notiz" placeholder="optional">
+        </label>
+        <button type="submit">+ Buchen</button>
+    </form>
+
+    <!-- Tabelle aller Buchungen -->
+    <table>
+        <thead>
+            <tr>
+                <th style="text-align: right;">
+                    <a href="{{ url_for('aktien.aktien', sortierung=sortierung_id) }}" style="text-decoration: none; color: inherit;">
+                        ID
+                        {% if sortierung == 'ID_asc' %}🔽
+                        {% elif sortierung == 'ID_desc' %}🔼
+                        {% else %}↕{% endif %}
+                    </a>
+                </th>
+                <th style="text-align: center;">
+                    <a href="{{ url_for('aktien.aktien', sortierung=sortierung_datum) }}" style="text-decoration: none; color: inherit;">
+                        Datum
+                        {% if sortierung == 'Datum_desc' %}🔽
+                        {% elif sortierung == 'Datum_asc' %}🔼
+                        {% else %}↕{% endif %}
+                    </a>
+                </th>
+                <th style="text-align: center;">Typ</th>
+                <th>
+                    <a href="{{ url_for('aktien.aktien', sortierung=sortierung_name) }}" style="text-decoration: none; color: inherit;">
+                        Name
+                        {% if sortierung == 'Name_asc' %}🔽
+                        {% elif sortierung == 'Name_desc' %}🔼
+                        {% else %}↕{% endif %}
+                    </a>
+                </th>
+                <th>WKN</th>
+                <th>Art</th>
+                <th style="text-align: right;">Betrag</th>
+                <th style="text-align: right;">Menge</th>
+                <th style="text-align: right;">Gesamtsumme</th>
+                <th style="text-align: center;">Notiz</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in buchungen %}
+            <tr>
+                <td style="text-align: right;">{{ b.id }}</td>
+                <td style="text-align: center;">{{ b.datum.strftime("%d.%m.%Y") }}</td>
+                <td style="text-align: center;">
+                    {% if b.gesamtsumme_cent >= 0 %}
+                        <span class="badge ein">Kauf</span>
+                    {% else %}
+                        <span class="badge aus">Verkauf</span>
+                    {% endif %}
+                </td>
+                <td>{{ b.name }}</td>
+                <td>{{ b.wkn }}</td>
+                <td>{{ b.art }}</td>
+                <td class="betrag {{ 'pos' if b.betrag_pro_aktie_cent >= 0 else 'neg' }}">
+                    {{ b.betrag_pro_aktie_cent | template_euro }}
+                </td>
+                <td style="text-align: right;">{{ b.menge | template_dezimal  }}</td>
+                <td class="betrag {{ 'pos' if b.gesamtsumme_cent >= 0 else 'neg' }}">
+                    {{ b.gesamtsumme_cent | template_euro }}
+                </td>
+                <td style="max-width: 10%; width: 10%; word-break: break-all;">{{ b.notiz }}</td>
+                <td style="text-align: right;">
+                    <form action="{{ url_for('aktien.aktien_loeschen', buchung_id=b.id) }}" method="post"
+                          onsubmit="return confirm('Diese Buchung wirklich löschen?');">
+                        <button class="del-btn" title="Löschen">🗑️</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="11" class="leer">Noch keine Buchungen erfasst. Leg oben los! 👆</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aktiendepot 📊</title>
+    
+    <!-- Lokale Skripte -->
+    <script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chartjs-adapter-date-fns.bundle.min.js') }}"></script>
+
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: 1rem;
+        }
+        .wrap { max-width: 2048px; margin: 0 auto; }
+        
+        /* Fixierter (Sticky) Header-Bereich für Navigation & Auswahl */
+        .sticky-header {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: var(--bg);
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+
+        .topbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte); padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: var(--text); color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+        
+        /* Aktienerfassungs-/Auswahlleiste */
+        .aktien-auswahl-container {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+        .aktien-auswahl-titel {
+            font-size: .8rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin-bottom: .5rem;
+        }
+        .aktien-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            max-height: 70px;
+            overflow-y: auto;
+        }
+        .chip {
+            background: #000000;
+            color: var(--muted);
+            border: 1px solid var(--rand);
+            padding: .4rem 0.8rem;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: .85rem;
+            font-weight: 600;
+            user-select: none;
+            transition: all .15s ease;
+        }
+        .chip.aktiv {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+        }
+        .chip:hover {
+            border-color: var(--text);
+        }
+
+        /* Chart-Container füllt den verfügbaren Platz aus */
+        .chart-box {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            height: calc(100vh - 240px);
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text);
+            flex-shrink: 0;
+        }
+        .canvas-wrapper {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        /* Flash-Meldungen */
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok    { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <!-- Fixierter Header-Bereich -->
+    <div class="sticky-header">
+        <div class="topbar">
+            <a class="zurueck" href="{{ url_for('aktiendepot.aktiendepot') }}">← Übersicht</a>
+            <h1>Aktiendepot 📊</h1>
+        </div>
+
+        <!-- Flash-Meldungen -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for kategorie, text in messages %}
+                <div class="flash {{ kategorie }}">{{ text }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <!-- Auswahlleiste oben -->
+        <div class="aktien-auswahl-container">
+            <div class="aktien-auswahl-titel">Aktien an- / abwählen</div>
+            <div class="aktien-chips" id="aktienChips">
+                {% for a in aktien_liste %}
+                    <div class="chip aktiv" data-id="{{ a.id }}" onclick="toggleAktie({{ a.id }})">
+                        {{ a.name }}
+                    </div>
+                {% else %}
+                    <span style="color: var(--muted); font-size: .9rem;">Keine Aktien angelegt.</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Diagramm 1: Aktien (Käufe / Verkäufe) -->
+    <div class="chart-box">
+        <div class="chart-title">Aktien – Gesamtsumme (Käufe / Verkäufe)</div>
+        <div class="canvas-wrapper">
+            <canvas id="aktienChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Diagramm 2: Dividende (Dividendenrendite) -->
+    <div class="chart-box">
+        <div class="chart-title">Dividende – Dividendenrendite (%)</div>
+        <div class="canvas-wrapper">
+            <canvas id="dividendeChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Daten aus Flask/Python übergeben
+    const aktienData = {{ aktien_json | safe }};
+    
+    // Status der gewählten Aktien (standardmäßig alle aktiviert)
+    const aktiveAktien = new Set(aktienData.map(a => a.id));
+
+    // Farbpalette für verschiedene Aktien
+    const farben = [
+        '#3b82f6', '#10b981', '#f59e0b', '#ef4444', 
+        '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'
+    ];
+
+    let aktienChartInstance = null;
+    let dividendeChartInstance = null;
+
+    // Custom Plugin zum Zeichnen des Aktiennamens direkt hinter dem letzten Datenpunkt
+    const endLabelsPlugin = {
+        id: 'endLabelsPlugin',
+        afterDatasetsDraw(chart, args, options) {
+            const { ctx } = chart;
+            chart.data.datasets.forEach((dataset, i) => {
+                const meta = chart.getDatasetMeta(i);
+                if (!meta.hidden && dataset.data.length > 0) {
+                    const lastPoint = meta.data[dataset.data.length - 1];
+                    if (lastPoint) {
+                        ctx.save();
+                        ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+                        ctx.fillStyle = dataset.borderColor || '#fff';
+                        ctx.textBaseline = 'middle';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(dataset.label, lastPoint.x + 8, lastPoint.y);
+                        ctx.restore();
+                    }
+                }
+            });
+        }
+    };
+
+    function renderCharts() {
+        const aktienDatasets = [];
+        const dividendeDatasets = [];
+        let minWertAktien = Infinity;
+        let maxWertAktien = -Infinity;
+        let maxWertDividende = 0;
+
+        aktienData.forEach((aktie, index) => {
+            if (!aktiveAktien.has(aktie.id)) return;
+
+            const farbe = farben[index % farben.length];
+
+            // 1. Aktien Verlauf (Gesamtsumme Käufe/Verkäufe)
+            if (aktie.verlauf.length > 0) {
+                aktienDatasets.push({
+                    label: aktie.name,
+                    data: aktie.verlauf,
+                    borderColor: farbe,
+                    backgroundColor: farbe,
+                    stepped: true,
+                    tension: 0,
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 7
+                });
+
+                aktie.verlauf.forEach(pt => {
+                    if (pt.y > maxWertAktien) maxWertAktien = pt.y;
+                    if (pt.y < minWertAktien) minWertAktien = pt.y;
+                });
+            }
+
+            // 2. Dividendenrendite (auf Jahresmitte / 01.07. gemappt)
+            if (aktie.dividendenrendite.length > 0) {
+                const divDataMitted = aktie.dividendenrendite.map(pt => {
+                    const jahr = pt.x.split('-')[0];
+                    return {
+                        x: `${jahr}-07-01`,
+                        y: pt.y
+                    };
+                });
+
+                dividendeDatasets.push({
+                    type: 'line',
+                    label: aktie.name,
+                    data: divDataMitted,
+                    borderColor: farbe,
+                    backgroundColor: farbe,
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 7,
+                    tension: 0.1
+                });
+
+                aktie.dividendenrendite.forEach(pt => {
+                    if (pt.y > maxWertDividende) maxWertDividende = pt.y;
+                });
+            }
+        });
+
+        // Falls keine Daten da sind, Fallback-Werte setzen
+        if (minWertAktien === Infinity) minWertAktien = 0;
+        if (maxWertAktien === -Infinity) maxWertAktien = 100;
+
+        // Puffer nach oben und unten berechnen (je 10%)
+        const spanAktien = maxWertAktien - minWertAktien;
+        const aktienPuffer = spanAktien === 0 ? Math.abs(maxWertAktien) * 0.10 || 10 : spanAktien * 0.10;
+        
+        const aktienMin = minWertAktien < 0 ? minWertAktien - aktienPuffer : Math.max(0, minWertAktien - aktienPuffer);
+        const aktienMax = maxWertAktien + aktienPuffer;
+
+        const dividendeMax = maxWertDividende > 0 ? maxWertDividende * 1.10 : 10;
+
+        // --- Chart 1: Aktien (Käufe / Verkäufe) ---
+        const ctxAktien = document.getElementById('aktienChart').getContext('2d');
+        if (aktienChartInstance) aktienChartInstance.destroy();
+
+        aktienChartInstance = new Chart(ctxAktien, {
+            type: 'line',
+            data: { datasets: aktienDatasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: {
+                    padding: { right: 140 }
+                },
+                interaction: {
+                    mode: 'nearest',
+                    intersect: true
+                },
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: {
+                            unit: 'month',
+                            displayFormats: {
+                                month: 'MM.yyyy',
+                                year: 'yyyy'
+                            }
+                        },
+                        ticks: { color: '#c7d0e0' },
+                        grid: { color: '#15181a' }
+                    },
+                    y: {
+                        type: 'linear',
+                        min: aktienMin,
+                        max: aktienMax,
+                        title: { display: true, text: 'Gesamtsumme (€)', color: '#c7d0e0' },
+                        ticks: { color: '#c7d0e0' },
+                        grid: { color: '#26292b' }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            },
+            plugins: [endLabelsPlugin]
+        });
+
+        // --- Chart 2: Dividende (Rendite in %) ---
+        const ctxDividende = document.getElementById('dividendeChart').getContext('2d');
+        if (dividendeChartInstance) dividendeChartInstance.destroy();
+
+        dividendeChartInstance = new Chart(ctxDividende, {
+            type: 'line',
+            data: { datasets: dividendeDatasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: {
+                    padding: { right: 140 }
+                },
+                interaction: {
+                    mode: 'nearest',
+                    intersect: true
+                },
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: {
+                            unit: 'year',
+                            round: 'year',
+                            displayFormats: {
+                                year: 'yyyy'
+                            }
+                        },
+                        ticks: { color: '#c7d0e0', align: 'center' },
+                        grid: { color: '#15181a' }
+                    },
+                    y: {
+                        type: 'linear',
+                        min: 0,
+                        max: dividendeMax,
+                        title: { display: true, text: 'Dividendenrendite (%)', color: '#c7d0e0' },
+                        ticks: { color: '#c7d0e0' },
+                        grid: { color: '#26292b' }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            },
+            plugins: [endLabelsPlugin]
+        });
+    }
+
+    function toggleAktie(aktieId) {
+        const chip = document.querySelector(`.chip[data-id="${aktieId}"]`);
+        if (aktiveAktien.has(aktieId)) {
+            aktiveAktien.delete(aktieId);
+            chip.classList.remove('aktiv');
+        } else {
+            aktiveAktien.add(aktieId);
+            chip.classList.add('aktiv');
+        }
+        renderCharts();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        renderCharts();
+    });
+</script>
+</body>
+</html>

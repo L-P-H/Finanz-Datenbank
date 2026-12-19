@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Refinanzierung 🔄</title>
+
+    <!-- Lokale Skripte -->
+    <script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+            --blau:  #4472c4;
+            --orange:#ed7d31;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 1rem;
+        }
+        .wrap { max-width: 2048px; margin: 0 auto; }
+
+        .sticky-header {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: var(--bg);
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .topbar-links {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte);
+            padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: var(--text); color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+
+        .skala-btn {
+            padding: .55rem 1rem;
+            border: 1px solid #2563eb;
+            border-radius: 8px;
+            background: #2563eb;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: .92rem;
+            cursor: pointer;
+            transition: all .15s ease;
+        }
+        .skala-btn:hover {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+        }
+        .skala-btn.prozent-aktiv {
+            background: #0f766e;
+            border-color: #14b8a6;
+        }
+
+        .aktien-auswahl-container {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+        .aktien-auswahl-titel {
+            font-size: .8rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin-bottom: .5rem;
+        }
+        .aktien-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            max-height: 70px;
+            overflow-y: auto;
+        }
+        .chip {
+            background: #000000;
+            color: var(--muted);
+            border: 1px solid var(--rand);
+            padding: .4rem 0.8rem;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: .85rem;
+            font-weight: 600;
+            user-select: none;
+            transition: all .15s ease;
+        }
+        .chip.aktiv {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+        }
+        .chip:hover {
+            border-color: var(--text);
+        }
+
+        .chart-box {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            height: calc(100vh - 240px);
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            flex-shrink: 0;
+        }
+        .chart-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .skala-badge {
+            font-size: .8rem;
+            color: var(--muted);
+            background: #0c0e13;
+            padding: .3rem .65rem;
+            border-radius: 999px;
+        }
+        .canvas-wrapper {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok      { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error   { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="sticky-header">
+        <div class="topbar">
+            <div class="topbar-links">
+                <a class="zurueck" href="{{ url_for('aktiendepot.aktiendepot') }}">← Übersicht</a>
+                <h1>Refinanzierung 🔄</h1>
+            </div>
+
+            <button type="button" id="skalaToggleBtn" class="skala-btn" onclick="toggleSkala()">
+                Skala: Absolut (€) → 100-%-Skala
+            </button>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for kategorie, text in messages %}
+                <div class="flash {{ kategorie }}">{{ text }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <div class="aktien-auswahl-container">
+            <div class="aktien-auswahl-titel">Aktien an- / abwählen</div>
+            <div class="aktien-chips" id="aktienChips">
+                {% for a in aktien_liste %}
+                    <div class="chip aktiv" data-id="{{ a.id }}" onclick="toggleAktie({{ a.id }})">
+                        {{ a.name }}
+                    </div>
+                {% else %}
+                    <span style="color: var(--muted); font-size: .9rem;">Keine Aktien angelegt.</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-box">
+        <div class="chart-header">
+            <div class="chart-title">Kauf-/Verkaufssumme vs. Dividende</div>
+            <div class="skala-badge" id="skalaAnzeige">Aktuelle Skala: Absolut (€)</div>
+        </div>
+        <div class="canvas-wrapper">
+            <canvas id="refinanzierungChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    const refinanzierungData = {{ refinanzierung_json | safe }};
+    const aktiveAktien = new Set(refinanzierungData.map(a => a.id));
+
+    // false = Absolute Skala (€), true = 100-%-Skala
+    let istProzentSkala = false;
+    let chartInstance = null;
+
+    function formatDeutschZahl(wert, nachkommastellen = 2) {
+        return wert.toLocaleString('de-DE', {
+            minimumFractionDigits: nachkommastellen,
+            maximumFractionDigits: nachkommastellen
+        });
+    }
+
+    function updateButtonLabel() {
+        const btn = document.getElementById('skalaToggleBtn');
+        const badge = document.getElementById('skalaAnzeige');
+        if (istProzentSkala) {
+            btn.textContent = 'Skala: 100-%-Skala → Absolut (€)';
+            btn.classList.add('prozent-aktiv');
+            badge.textContent = 'Aktuelle Skala: 100 % (Anteil je Aktie)';
+        } else {
+            btn.textContent = 'Skala: Absolut (€) → 100-%-Skala';
+            btn.classList.remove('prozent-aktiv');
+            badge.textContent = 'Aktuelle Skala: Absolut (€)';
+        }
+    }
+
+    function renderChart() {
+        updateButtonLabel();
+
+        const gefiltert = refinanzierungData.filter(a => aktiveAktien.has(a.id));
+        const labels = gefiltert.map(a => a.name);
+
+        let kaufVerkaufWerte = [];
+        let dividendeWerte = [];
+
+        if (!istProzentSkala) {
+            // Absolute Werte in Euro (|kauf_verkauf_cent| bzw. kauf_verkauf_abs_euro)
+            kaufVerkaufWerte = gefiltert.map(a => a.kauf_verkauf_abs_euro);
+            dividendeWerte = gefiltert.map(a => Math.max(0, a.dividende_euro));
+        } else {
+            // 100-%-Skala je Aktie auf Basis von |Kauf-/Verkaufssumme| + Dividende
+            gefiltert.forEach(a => {
+                const kvAbs = a.kauf_verkauf_abs_euro;
+                const div = Math.max(0, a.dividende_euro);
+                const summe = kvAbs + div;
+
+                if (summe > 0) {
+                    kaufVerkaufWerte.push(Number(((kvAbs / summe) * 100).toFixed(2)));
+                    dividendeWerte.push(Number(((div / summe) * 100).toFixed(2)));
+                } else {
+                    kaufVerkaufWerte.push(0);
+                    dividendeWerte.push(0);
+                }
+            });
+        }
+
+        const kaufVerkaufFarben = gefiltert.map(a =>
+            a.ist_negativ_kauf_verkauf ? '#16a34a' : '#4472c4'
+        );
+
+        const ctx = document.getElementById('refinanzierungChart').getContext('2d');
+        if (chartInstance) {
+            chartInstance.destroy();
+        }
+
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Kauf-/Verkaufssumme',
+                        data: kaufVerkaufWerte,
+                        backgroundColor: kaufVerkaufFarben,
+                        borderColor: kaufVerkaufFarben,
+                        borderWidth: 1,
+                        stack: istProzentSkala ? 'prozentStack' : undefined,
+                        barPercentage: istProzentSkala ? 0.65 : 0.85,
+                        categoryPercentage: istProzentSkala ? 0.7 : 0.75
+                    },
+                    {
+                        label: 'Dividende',
+                        data: dividendeWerte,
+                        backgroundColor: '#ed7d31',
+                        borderColor: '#ed7d31',
+                        borderWidth: 1,
+                        stack: istProzentSkala ? 'prozentStack' : undefined,
+                        barPercentage: istProzentSkala ? 0.65 : 0.85,
+                        categoryPercentage: istProzentSkala ? 0.7 : 0.75
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
+                scales: {
+                    x: {
+                        stacked: istProzentSkala,
+                        ticks: {
+                            color: '#c7d0e0',
+                            maxRotation: 45,
+                            minRotation: 0
+                        },
+                        grid: {
+                            color: '#15181a'
+                        }
+                    },
+                    y: {
+                        stacked: istProzentSkala,
+                        beginAtZero: true,
+                        min: 0,
+                        max: istProzentSkala ? 100 : undefined,
+                        title: {
+                            display: true,
+                            text: istProzentSkala ? 'Anteil (%)' : 'Betrag (|€|)',
+                            color: '#c7d0e0'
+                        },
+                        ticks: {
+                            color: '#c7d0e0',
+                            callback: function(value) {
+                                if (istProzentSkala) {
+                                    return `${value} %`;
+                                }
+                                return `${formatDeutschZahl(value, 2)} €`;
+                            }
+                        },
+                        grid: {
+                            color: '#26292b'
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: {
+                            color: '#c7d0e0',
+                            boxWidth: 14,
+                            padding: 18,
+                            generateLabels: function(chart) {
+                                const standard = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+                                return [
+                                    standard[0],
+                                    {
+                                        text: 'Gewinn',
+                                        fillStyle: '#16a34a',
+                                        strokeStyle: '#16a34a',
+                                        lineWidth: 1,
+                                        hidden: chart.getDatasetMeta(0).hidden,
+                                        datasetIndex: 0
+                                    },
+                                    standard[1]
+                                ];
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const aktie = gefiltert[context.dataIndex];
+                                const istDiv = context.datasetIndex === 1;
+                                const euroWert = istDiv ? aktie.dividende_euro : aktie.kauf_verkauf_abs_euro;
+                                const absEuro = istDiv ? Math.max(0, aktie.dividende_euro) : aktie.kauf_verkauf_abs_euro;
+                                const gesamt = aktie.kauf_verkauf_abs_euro + Math.max(0, aktie.dividende_euro);
+                                const prozentWert = gesamt > 0 ? (absEuro / gesamt) * 100 : 0;
+
+                                const zusatz = (!istDiv && aktie.ist_negativ_kauf_verkauf) ? ' [Gewinn]' : '';
+                                return `${context.dataset.label}${zusatz}: ${formatDeutschZahl(euroWert, 2)} € (${formatDeutschZahl(prozentWert, 1)} %)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function toggleSkala() {
+        istProzentSkala = !istProzentSkala;
+        renderChart();
+    }
+
+    function toggleAktie(aktieId) {
+        const chip = document.querySelector(`.chip[data-id="${aktieId}"]`);
+        if (aktiveAktien.has(aktieId)) {
+            aktiveAktien.delete(aktieId);
+            chip.classList.remove('aktiv');
+        } else {
+            aktiveAktien.add(aktieId);
+            chip.classList.add('aktiv');
+        }
+        renderChart();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        renderChart();
+    });
+</script>
+</body>
+</html>

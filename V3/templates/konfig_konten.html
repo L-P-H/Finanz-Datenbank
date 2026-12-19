@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="icon" href="/favicon.ico"> -->
+    <title>Konten Konfiguration ⚙️</title>
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+        .wrap { max-width: 2048px; margin: 0 auto; }
+        .topbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte);
+            padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: var(--text); color: var(--text); }
+        a.weiter {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--bg);
+            padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.weiter:hover { background: var(--karte); color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+        /* Salden-Karten */
+        .karten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .karte {
+            background: var(--karte); border: 1px solid var(--rand);
+            border-radius: 12px; padding: 1rem 1.25rem;
+        }
+        .karte .label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+        .karte .wert { font-size: 1.5rem; font-weight: 700; margin-top: .25rem; }
+        .pos { color: var(--gruen); }
+        .neg { color: var(--rot); }
+        /* Formular */
+        form.erfassen {
+            background: var(--karte); border: 1px solid var(--rand);
+            border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;
+            display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: .75rem; align-items: end;
+        }
+        form.erfassen label { display: flex; flex-direction: column; font-size: .78rem; color: var(--muted); gap: .3rem; }
+        input, select {
+            padding: .55rem .6rem; border: 1px solid var(--rand);
+            border-radius: 8px; font-size: .95rem; background: #000000; color: var(--text);
+        }
+        input:focus, select:focus { outline: 2px solid #fff; border-color: #fff; }
+        button {
+            padding: .6rem 1rem; border: none; border-radius: 8px;
+            background: #2563eb; color: #ffffff; font-weight: 600; cursor: pointer; font-size: .95rem;
+        }
+        button:hover { background: #1d4ed8; }
+        .del-btn { background: transparent; color: var(--rot); padding: .3rem .5rem; font-size: 1rem; }
+        .del-btn:hover { background: #fee2e2; }
+        /* Tabelle */
+        table { width: 100%; border-collapse: collapse; background: var(--karte);
+                border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; }
+        th, td { padding: .7rem .85rem; text-align: left; border-bottom: 1px solid var(--rand); font-size: .92rem; }
+        th { background: var(--karte); color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: .74rem; letter-spacing: .03em; }
+        tr:last-child td { border-bottom: none; }
+        td.betrag { text-align: left; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+        .badge.ein { background: #dcfce7; color: var(--gruen); }
+        .badge.aus { background: #fee2e2; color: var(--rot); }
+        .leer { text-align: center; color: var(--muted); padding: 2rem; }
+        /* Flash-Meldungen */
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok    { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error { background: #fee2e2; color: #991b1b; }
+        @media (max-width: 720px) {
+            .karten { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 1300px) {
+            form.erfassen { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+        }
+        @media (max-width: 700px) {
+            form.erfassen { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+        }
+        @media (max-width: 500px) {
+            form.erfassen { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <a class="zurueck" href="{{ url_for('uebersicht') }}">← Übersicht</a>
+        <h1>Konten Konfiguration ⚙️</h1>
+        <!-- <a class="weiter" href="{{ url_for('aktien.aktien') }}">Aktien</a>
+        <a class="weiter" href="{{ url_for('dividende.dividende') }}">Dividende</a> -->
+    </div>
+
+    <!-- Flash-Meldungen -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for kategorie, text in messages %}
+            <div class="flash {{ kategorie }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Erfassungs-Formular: ID, Datum, Name, WKN, Art, Aktueller Wert, Notiz -->
+    <form class="erfassen" action="{{ url_for('konten_konfig.konten_konfig_hinzufuegen') }}" method="post">
+        <label>ID
+            <input type="number" name="id" placeholder="z. B. 1" optional>
+        </label>
+        <label>Name
+            <input type="text" name="name" placeholder="z. B. PSD Girokonto" optional>
+        </label>
+        <label>Art
+            <input type="text" name="art" list="art" placeholder="z. B. Girokonto" optional>
+            <datalist id="art">
+                <option value="" disabled selected>Bitte wählen...</option>
+                <option value="Girokonto">
+                <option value="Tagesgeldkonto">
+                <option value="Aktiendepot">
+                <option value="Verrechnungskonto">
+            </datalist>
+        </label>
+        <label>Icon
+            <input type="text" name="icon" list="icon" placeholder="z. B. 🏦" optional>
+            <datalist id="icon">
+                <option value="" disabled selected>Bitte wählen...</option>
+                <option value="🏦">
+                <option value="💶">
+                <option value="💸">
+                <option value="📈">
+            </datalist>
+        </label>
+        <label>Notiz
+            <input type="text" name="notiz" placeholder="optional">
+        </label>
+        <button type="submit">+ Buchen</button>
+    </form>
+
+    <!-- Tabelle aller Buchungen -->
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Art</th>
+                <th>Icon</th>
+                <th>Notiz</th>
+                <th></th>
+
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in buchungen %}
+            <tr>
+                <td>{{ b.id }}</td>
+                <td>{{ b.name }}</td>
+                <td>{{ b.art }}</td>
+                <td>{{ b.icon }}</td>
+                <td>{{ b.notiz }}</td>
+                <td>
+                    <form action="{{ url_for('konten_konfig.konten_konfig_loeschen', buchung_id=b.id) }}" method="post"
+                          onsubmit="return confirm('Diese Buchung wirklich löschen?');">
+                        <button class="del-btn" title="Löschen">🗑️</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="leer">Noch keine Buchungen erfasst. Leg oben los! 👆</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

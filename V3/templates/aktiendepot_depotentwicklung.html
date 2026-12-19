@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Depotentwicklung 📈</title>
+
+    <!-- Lokale Skripte -->
+    <script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chartjs-adapter-date-fns.bundle.min.js') }}"></script>
+
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 1.5rem 1rem;
+        }
+        .wrap { max-width: 2048px; margin: 0 auto; }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte);
+            padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: var(--text); color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+
+        /* Grid für Tabelle links und Charts rechts (responsive auf schmalen Bildschirmen) */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: minmax(680px, 1fr) minmax(680px, 1.15fr);
+            gap: 1.5rem;
+            align-items: start;
+        }
+        @media (max-width: 1450px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+
+        .box {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+        .box-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text);
+        }
+
+        /* Tabelle */
+        .table-wrapper { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-variant-numeric: tabular-nums;
+        }
+        th, td {
+            padding: .6rem .65rem;
+            border-bottom: 1px solid #26292b;
+            font-size: .86rem;
+            white-space: nowrap;
+        }
+        th {
+            color: var(--muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: .72rem;
+            letter-spacing: .03em;
+            text-align: right;
+        }
+        th:first-child, td:first-child { text-align: left; }
+        td { text-align: right; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+        .pos { color: var(--gruen); font-weight: 600; }
+        .neg { color: var(--rot); font-weight: 600; }
+        .neutral { color: var(--muted); }
+        .leer { text-align: center !important; color: var(--muted); padding: 2rem; }
+
+        /* Charts */
+        .charts-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .chart-box {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1.25rem;
+            height: 410px;
+            display: flex;
+            flex-direction: column;
+        }
+        .canvas-wrapper {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok      { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error   { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <a class="zurueck" href="{{ url_for('aktiendepot.aktiendepot') }}">← Depot-Übersicht</a>
+        <h1>Depotentwicklung 📈</h1>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for kategorie, text in messages %}
+            <div class="flash {{ kategorie }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="dashboard-grid">
+        <!-- Linke Seite: Jährliche Tabelle -->
+        <div class="box">
+            <div class="box-title">Jährliche Übersicht</div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Datum</th>
+                            <th>Betrag Depot</th>
+                            <th>Anstieg %</th>
+                            <th>Geld für Aktienkauf</th>
+                            <th>Anstieg %</th>
+                            <th>Gewinn</th>
+                            <th>Anstieg %</th>
+                            <th>Dividende</th>
+                            <th>Anstieg %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for z in zeilen %}
+                        <tr>
+                            <td>{{ z.datum_de }}</td>
+                            <td style="font-weight: 600;">{{ z.depot_cent | template_euro }}</td>
+                            <td class="{{ 'pos' if z.anstieg_depot is not none and z.anstieg_depot >= 0 else ('neg' if z.anstieg_depot is not none else 'neutral') }}">
+                                {{ "%.2f %%"|format(z.anstieg_depot)|replace(".", ",") if z.anstieg_depot is not none else "–" }}
+                            </td>
+                            <td>{{ z.kauf_cent | template_euro }}</td>
+                            <td class="{{ 'pos' if z.anstieg_kauf is not none and z.anstieg_kauf >= 0 else ('neg' if z.anstieg_kauf is not none else 'neutral') }}">
+                                {{ "%.2f %%"|format(z.anstieg_kauf)|replace(".", ",") if z.anstieg_kauf is not none else "–" }}
+                            </td>
+                            <td class="{{ 'pos' if z.gewinn_cent >= 0 else 'neg' }}">
+                                {{ z.gewinn_cent | template_euro }}
+                            </td>
+                            <td class="{{ 'pos' if z.anstieg_gewinn is not none and z.anstieg_gewinn >= 0 else ('neg' if z.anstieg_gewinn is not none else 'neutral') }}">
+                                {{ "%.2f %%"|format(z.anstieg_gewinn)|replace(".", ",") if z.anstieg_gewinn is not none else "–" }}
+                            </td>
+                            <td>{{ z.dividende_cent | template_euro }}</td>
+                            <td class="{{ 'pos' if z.anstieg_dividende is not none and z.anstieg_dividende >= 0 else ('neg' if z.anstieg_dividende is not none else 'neutral') }}">
+                                {{ "%.2f %%"|format(z.anstieg_dividende)|replace(".", ",") if z.anstieg_dividende is not none else "–" }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="9" class="leer">Noch keine Buchungen für die Depotentwicklung vorhanden.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Rechte Seite: Zwei Liniendiagramme -->
+        <div class="charts-stack">
+            <!-- Chart 1: Betrag Depot, Gewinn, Dividende -->
+            <div class="chart-box">
+                <div class="box-title">Betrag Depot, Gewinn &amp; Dividende (€)</div>
+                <div class="canvas-wrapper">
+                    <canvas id="betragChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 2: Anstieg Betrag, Anstieg Gewinn, Anstieg Dividende -->
+            <div class="chart-box">
+                <div class="box-title">Jährlicher Anstieg (%)</div>
+                <div class="canvas-wrapper">
+                    <canvas id="anstiegChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const zeilenData = {{ chart_json | safe }};
+
+    function formatEuroDE(wert) {
+        return wert.toLocaleString('de-DE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) + ' €';
+    }
+
+    function formatProzentDE(wert) {
+        return wert.toLocaleString('de-DE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) + ' %';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- Diagramm 1: Betrag Depot, Gewinn, Dividende ---
+        const depotPunkte = zeilenData.map(z => ({ x: z.datum_iso, y: z.depot_euro }));
+        const gewinnPunkte = zeilenData.map(z => ({ x: z.datum_iso, y: z.gewinn_euro }));
+        const dividendePunkte = zeilenData.map(z => ({ x: z.datum_iso, y: z.dividende_euro }));
+
+        new Chart(document.getElementById('betragChart').getContext('2d'), {
+            type: 'line',
+            data: {
+                datasets: [
+                    {
+                        label: 'Betrag Depot',
+                        data: depotPunkte,
+                        borderColor: '#4472c4',
+                        backgroundColor: '#4472c4',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0
+                    },
+                    {
+                        label: 'Gewinn',
+                        data: gewinnPunkte,
+                        borderColor: '#ed7d31',
+                        backgroundColor: '#ed7d31',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0
+                    },
+                    {
+                        label: 'Dividende',
+                        data: dividendePunkte,
+                        borderColor: '#a5a5a5',
+                        backgroundColor: '#a5a5a5',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: {
+                            unit: 'year',
+                            displayFormats: { year: 'dd.MM.yyyy' },
+                            tooltipFormat: 'dd.MM.yyyy'
+                        },
+                        ticks: { color: '#c7d0e0' },
+                        grid: { color: '#15181a' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: '#c7d0e0',
+                            callback: (val) => formatEuroDE(val)
+                        },
+                        grid: { color: '#26292b' }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: '#c7d0e0', usePointStyle: true, padding: 16 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.dataset.label}: ${formatEuroDE(ctx.parsed.y)}`
+                        }
+                    }
+                }
+            }
+        });
+
+        // --- Diagramm 2: Anstieg Betrag, Anstieg Gewinn, Anstieg Dividende (%) ---
+        const anstiegDepotPunkte = zeilenData
+            .filter(z => z.anstieg_depot !== null)
+            .map(z => ({ x: z.datum_iso, y: z.anstieg_depot }));
+        const anstiegGewinnPunkte = zeilenData
+            .filter(z => z.anstieg_gewinn !== null)
+            .map(z => ({ x: z.datum_iso, y: z.anstieg_gewinn }));
+        const anstiegDividendePunkte = zeilenData
+            .filter(z => z.anstieg_dividende !== null)
+            .map(z => ({ x: z.datum_iso, y: z.anstieg_dividende }));
+
+        new Chart(document.getElementById('anstiegChart').getContext('2d'), {
+            type: 'line',
+            data: {
+                datasets: [
+                    {
+                        label: 'Anstieg Betrag',
+                        data: anstiegDepotPunkte,
+                        borderColor: '#4472c4',
+                        backgroundColor: '#4472c4',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0
+                    },
+                    {
+                        label: 'Anstieg Gewinn',
+                        data: anstiegGewinnPunkte,
+                        borderColor: '#ed7d31',
+                        backgroundColor: '#ed7d31',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0
+                    },
+                    {
+                        label: 'Anstieg Dividende',
+                        data: anstiegDividendePunkte,
+                        borderColor: '#a5a5a5',
+                        backgroundColor: '#a5a5a5',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: {
+                            unit: 'year',
+                            displayFormats: { year: 'dd.MM.yyyy' },
+                            tooltipFormat: 'dd.MM.yyyy'
+                        },
+                        ticks: { color: '#c7d0e0' },
+                        grid: { color: '#15181a' }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#c7d0e0',
+                            callback: (val) => `${val} %`
+                        },
+                        grid: { color: '#26292b' }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: '#c7d0e0', usePointStyle: true, padding: 16 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.dataset.label}: ${formatProzentDE(ctx.parsed.y)}`
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+</body>
+</html>

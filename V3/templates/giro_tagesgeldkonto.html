@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="icon" href="/favicon.ico"> -->
+    <title>{{kontoart.art}} {{kontoart.icon}}</title>
+    <style>
+        :root {
+            --gruen: #16a34a;
+            --rot:   #dc2626;
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #0c0e13;
+            --text:  #fff;
+            --muted: #c7d0e0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+        .wrap { max-width: 2048px; margin: 0 auto; }
+        .topbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+        a.zurueck {
+            text-decoration: none; color: var(--muted); font-size: .95rem;
+            border: 1px solid var(--rand); background: var(--karte);
+            padding: .5rem .8rem; border-radius: 8px;
+        }
+        a.zurueck:hover { border-color: var(--text); color: var(--text); }
+        h1 { margin: 0; font-size: 1.8rem; }
+        /* Salden-Karten */
+        .karten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .karte {
+            background: var(--karte); border: 1px solid var(--rand);
+            border-radius: 12px; padding: 1rem 1.25rem;
+        }
+        .karte .label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+        .karte .wert { font-size: 1.5rem; font-weight: 700; margin-top: .25rem; }
+        .pos { color: var(--gruen); }
+        .neg { color: var(--rot); }
+        /* Formular */
+        form.erfassen {
+            background: var(--karte); border: 1px solid var(--rand);
+            border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;
+            display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: .75rem; align-items: end;
+        }
+        form.erfassen label { display: flex; flex-direction: column; font-size: .78rem; color: var(--muted); gap: .3rem; }
+        input {
+            padding: .55rem .6rem; border: 1px solid var(--rand);
+            border-radius: 8px; font-size: .95rem; background: #000000; color: var(--text);
+        }
+        input:focus { outline: 2px solid #fff; border-color: #fff; }
+        button {
+            padding: .6rem 1rem; border: none; border-radius: 8px;
+            background: #2563eb; color: #ffffff; font-weight: 600; cursor: pointer; font-size: .95rem;
+        }
+        button:hover { background: #1d4ed8; }
+        .del-btn { background: transparent; color: var(--rot); padding: .3rem .5rem; font-size: 1rem; }
+        .del-btn:hover { background: #fee2e2; }
+        /* Tabelle */
+        table { width: 100%; border-collapse: collapse; background: var(--karte);
+                border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; }
+        th, td { padding: .7rem .85rem; text-align: left; border-bottom: 1px solid var(--rand); font-size: .92rem; }
+        th { background: var(--karte); color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: .74rem; letter-spacing: .03em; }
+        tr:last-child td { border-bottom: none; }
+        td.betrag { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+        .badge.ein { background: #dcfce7; color: var(--gruen); }
+        .badge.aus { background: #fee2e2; color: var(--rot); }
+        .leer { text-align: center; color: var(--muted); padding: 2rem; }
+        /* Layout für Haupttabelle links + Gehalts-Seitenleiste rechts */
+        .inhalt-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 1.25rem;
+            align-items: start;
+        }
+        .seitenleiste {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 12px;
+            padding: 1rem 1.15rem;
+        }
+        .seitenleiste h2 {
+            margin: 0 0 .25rem;
+            font-size: 1.05rem;
+        }
+        .seitenleiste .untertitel {
+            margin: 0 0 .85rem;
+            font-size: .8rem;
+            color: var(--muted);
+        }
+        .gehalt-liste {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .gehalt-liste li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: .55rem 0;
+            border-bottom: 1px solid var(--bg);
+            font-size: .9rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .gehalt-liste li:last-child {
+            border-bottom: none;
+        }
+        .gehalt-datum {
+            color: var(--muted);
+        }
+        .gehalt-saldo {
+            font-weight: 700;
+        }
+        @media (max-width: 1050px) {
+            .inhalt-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        /* Flash-Meldungen */
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok    { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error { background: #fee2e2; color: #991b1b; }
+        @media (max-width: 720px) {
+            .karten { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 1300px) {
+            form.erfassen { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+        }
+        @media (max-width: 700px) {
+            form.erfassen { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+        }
+        @media (max-width: 500px) {
+            form.erfassen { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <a class="zurueck" href="{{ url_for('uebersicht') }}">← Übersicht</a>
+        <h1>{{kontoart.name}} {{kontoart.icon}}</h1>
+    </div>
+
+    <!-- Flash-Meldungen -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for kategorie, text in messages %}
+            <div class="flash {{ kategorie }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Salden-Übersicht -->
+    <div class="karten">
+        <div class="karte">
+            <div class="label">Einnahmen</div>
+            <div class="wert pos">{{ einnahmen | template_euro }}</div>
+        </div>
+        <div class="karte">
+            <div class="label">Ausgaben</div>
+            <div class="wert neg">{{ ausgaben | template_euro }}</div>
+        </div>
+        <div class="karte">
+            <div class="label">Saldo</div>
+            <div class="wert {{ 'pos' if saldo >= 0 else 'neg' }}">{{ saldo | template_euro }}</div>
+        </div>
+    </div>
+
+    <!-- Erfassungs-Formular: ID, Datum, Name, Kategorie, Betrag, Notiz -->
+    <form class="erfassen" action="{{ url_for('girokonto.girokonto_hinzufuegen') }}" method="post">
+        <label>ID
+            <input type="number" name="id" placeholder="z. B. 1" optional>
+        </label>
+        <label>Datum
+            <input type="date" name="datum" value="" optional>
+            <!-- value="{{ heute }}"" -->
+        </label>
+        <label>Name
+            <input type="text" name="name" placeholder="z. B. Rewe" optional>
+        </label>
+        <label>Kategorie
+            <input type="text" name="kategorie" placeholder="z. B. Lebensmittel" optional>
+        </label>
+        <label>Betrag (€)
+            <input type="text" name="betrag" placeholder="-12,50" optional>
+        </label>
+        <label>Notiz
+            <input type="text" name="notiz" placeholder="optional">
+        </label>
+        <button type="submit">+ Buchen</button>
+    </form>
+
+    <div class="inhalt-grid">
+        <!-- Tabelle aller Buchungen (links) -->
+        <table>
+            <thead>
+                <tr>
+                    <th style="text-align: right;">
+                        <a href="{{ url_for('girokonto.girokonto', sortierung=sortierung_id) }}" style="text-decoration: none; color: inherit;">
+                            ID
+                            {% if sortierung == 'ID_asc' %}🔽
+                            {% elif sortierung == 'ID_desc' %}🔼
+                            {% else %}↕{% endif %}
+                        </a>
+                    </th>
+                    <th style="text-align: center;">
+                        <a href="{{ url_for('girokonto.girokonto', sortierung=sortierung_datum) }}" style="text-decoration: none; color: inherit;">
+                            Datum
+                            {% if sortierung == 'Datum_desc' %}🔽
+                            {% elif sortierung == 'Datum_asc' %}🔼
+                            {% else %}↕{% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a href="{{ url_for('girokonto.girokonto', sortierung=sortierung_name) }}" style="text-decoration: none; color: inherit;">
+                            Name
+                            {% if sortierung == 'Name_asc' %}🔽
+                            {% elif sortierung == 'Name_desc' %}🔼
+                            {% else %}↕{% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a href="{{ url_for('girokonto.girokonto', sortierung=sortierung_kategorie) }}" style="text-decoration: none; color: inherit;">
+                            Kategorie
+                            {% if sortierung == 'Kategorie_asc' %}🔽
+                            {% elif sortierung == 'Kategorie_desc' %}🔼
+                            {% else %}↕{% endif %}
+                        </a>
+                    </th>
+                    <th style="text-align: center;">Typ</th>
+                    <th>Notiz</th>
+                    <th style="text-align:right">Betrag</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in buchungen %}
+                <tr>
+                    <td style="text-align: right;">{{ b.id }}</td>
+                    <td style="text-align: center;">{{ b.datum.strftime("%d.%m.%Y") }}</td>
+                    <td>{{ b.name }}</td>
+                    <td>{{ b.kategorie }}</td>
+                    <td style="text-align: center;">
+                        {% if b.betrag_cent >= 0 %}
+                            <span class="badge ein">Einnahme</span>
+                        {% else %}
+                            <span class="badge aus">Ausgabe</span>
+                        {% endif %}
+                    </td>
+                    <td style="max-width: 10%; width: 10%; word-break: break-all;">{{ b.notiz }}</td>
+                    <td class="betrag {{ 'pos' if b.betrag_cent >= 0 else 'neg' }}">
+                        {{ b.betrag_cent | template_euro }}
+                    </td>
+                    <td style="text-align: right;">
+                        <form action="{{ url_for('girokonto.girokonto_loeschen', buchung_id=b.id) }}" method="post"
+                              onsubmit="return confirm('Diese Buchung wirklich löschen?');">
+                            <button class="del-btn" title="Löschen">🗑️</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="leer">Noch keine Buchungen erfasst. Leg oben los! 👆</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- Rechte Seitenleiste: Kontostand vor "Gehalt" (letzte 2 Jahre) -->
+        <aside class="seitenleiste">
+            <h2>Saldo vor „Gehalt“</h2>
+            <p class="untertitel">Letzte 2 Jahre (vor Einbuchung)</p>
+            {% if gehalt_vorsaetze %}
+                <ul class="gehalt-liste">
+                    {% for eintrag in gehalt_vorsaetze %}
+                        <li>
+                            <span class="gehalt-datum">{{ eintrag.datum.strftime("%d.%m.%Y") }}</span>
+                            <span class="gehalt-saldo {{ 'pos' if eintrag.saldo_vorher_cent >= 0 else 'neg' }}">
+                                {{ eintrag.saldo_vorher_cent | template_euro }}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="untertitel" style="margin: 0;">Keine „Gehalt“-Buchungen in den letzten 2 Jahren gefunden.</p>
+            {% endif %}
+        </aside>
+    </div>
+</body>
+</html>

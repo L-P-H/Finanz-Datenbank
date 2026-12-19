@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="icon" href="/favicon.ico"> -->
+    <title>Meine Finanzen 💰</title>
+    <style>
+        :root {
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #c7d0e0;
+            --text:  #c7d0e0;
+            --muted: #7dbbc4;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 3rem 1rem;
+        }
+        .wrap { max-width: 1100px; margin: 0 auto; }
+        h1 { margin: 0 0 .5rem; font-size: 2rem; }
+        p.sub { margin: 0 0 2rem; color: var(--muted); font-size: 1rem; }
+
+        .kacheln {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem;
+        }
+        a.kachel {
+            display: block;
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 16px;
+            padding: 2rem 1.75rem;
+            text-decoration: none;
+            color: var(--text);
+            transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+        }
+        a.kachel:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, .12);
+            border-color: var(--text);
+        }
+        .kachel .icon { font-size: 2.4rem; line-height: 1; }
+        .kachel .titel { font-size: 1.35rem; font-weight: 700; margin: .75rem 0 .35rem; }
+        .kachel .beschr { font-size: .92rem; color: var(--muted); }
+        /* Flash-Meldungen */
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok    { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error { background: #fee2e2; color: #991b1b; }
+        @media (max-width: 700px) {
+            .kacheln { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>Meine Finanzen ‼️FAILOVER‼️</h1>
+    <p class="sub">Wähle einen Bereich aus, den du verwalten möchtest.</p>
+
+    <!-- Flash-Meldungen -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for kategorie, text in messages %}
+            <div class="flash {{ kategorie }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="kacheln">
+        <a class="kachel" href="{{ url_for('konten_konfig.konten_konfig') }}">
+            <div class="icon">⚙️</div>
+            <div class="titel">Konten Konfiguration</div>
+            <div class="beschr">Anlegen und Ändern von Konten</div>
+        </a>
+
+        <a class="kachel" href="{{ url_for('aktien_konfig.aktien_konfig') }}">
+            <div class="icon">⚙️</div>
+            <div class="titel">Aktien Konfiguration</div>
+            <div class="beschr">Anlegen und Ändern von Aktien</div>
+        </a>
+    </div>
+</div>
+</body>
+</html>

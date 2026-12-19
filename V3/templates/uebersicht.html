@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="icon" href="/favicon.ico"> -->
+    <title>Meine Finanzen 💰</title>
+    <style>
+        :root {
+            --bg:    #0c0e13;
+            --karte: #15181a;
+            --rand:  #c7d0e0;
+            --text:  #c7d0e0;
+            --muted: #7dbbc4;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 3rem 1rem;
+        }
+        .wrap { max-width: 1100px; margin: 0 auto; }
+        h1 { margin: 0 0 .5rem; font-size: 2rem; }
+        p.sub { margin: 0 0 2rem; color: var(--muted); font-size: 1rem; }
+
+        .kacheln {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem;
+        }
+        a.kachel {
+            display: block;
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 16px;
+            padding: 2rem 1.75rem;
+            text-decoration: none;
+            color: var(--text);
+            transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+        }
+        a.kachel:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, .12);
+            border-color: var(--text);
+        }
+        .kachel .icon { font-size: 2.4rem; line-height: 1; }
+        .kachel .titel { font-size: 1.35rem; font-weight: 700; margin: .75rem 0 .35rem; }
+        .kachel .beschr { font-size: .92rem; color: var(--muted); }
+        /* Flash-Meldungen */
+        .flash { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: .92rem; }
+        .flash.ok    { background: #dcfce7; color: #166534; }
+        .flash.warning { background: #f5f0b2; color: #727400; }
+        .flash.error { background: #fee2e2; color: #991b1b; }
+        @media (max-width: 700px) {
+            .kacheln { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>Meine Finanzen 💰</h1>
+    <p class="sub">Wähle einen Bereich aus, den du verwalten möchtest.</p>
+
+    <!-- Flash-Meldungen -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for kategorie, text in messages %}
+            <div class="flash {{ kategorie }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="kacheln">
+        <!-- STATISCH: Konfiguration -->
+        <a class="kachel" href="{{ url_for('konten_konfig.konten_konfig') }}">
+            <div class="icon">⚙️</div>
+            <div class="titel">Konten Konfiguration</div>
+            <div class="beschr">Anlegen und Ändern von Konten</div>
+        </a>
+
+        <a class="kachel" href="{{ url_for('aktien_konfig.aktien_konfig') }}">
+            <div class="icon">⚙️</div>
+            <div class="titel">Aktien Konfiguration</div>
+            <div class="beschr">Anlegen und Ändern von Aktien</div>
+        </a>
+
+        <a class="kachel" href="{{ url_for('aktiendepot.aktiendepot') }}">
+            <div class="icon">📊</div>
+            <div class="titel">Aktiendepot</div>
+            <div class="beschr">Gesamtübersicht über dein Depot und dessen Wert.</div>
+        </a>
+
+        <!-- DYNAMISCH: Schleife über alle Einträge in der Tabelle Konten_Info -->
+        <!--<a class="kachel" href="{{ url_for('girokonto.girokonto') }}">
+            <div class="icon">🏦</div>
+            <div class="titel">Girokonto</div>
+            <div class="beschr">Einnahmen und Ausgaben erfassen und den Saldo im Blick behalten.</div>
+        </a>
+
+        <a class="kachel" href="{{ url_for('aktien.aktien') }}">
+            <div class="icon">📈</div>
+            <div class="titel">Aktien</div>
+            <div class="beschr">Aktienpositionen verwalten.</div>
+        </a>
+
+        <a class="kachel" href="{{ url_for('dividende.dividende') }}">
+            <div class="icon">💸</div>
+            <div class="titel">Dividende</div>
+            <div class="beschr">Erhaltene Dividenden erfassen und auswerten.</div>
+        </a> -->
+
+        {% for k in konten %}
+        
+            <!-- Logik, um die richtige Blueprint-Route basierend auf der Kontoart zu finden -->
+            <!-- {% set ziel_route = 'girokonto.girokonto' %} --> <!-- Standard-Fallback -->
+
+            {% if 'Girokonto' in k.art %}
+                {% set ziel_route = 'girokonto.girokonto' %}
+                {% set icon = k.icon %}
+                {% set saldo = salden.get(k.id, 0) %}
+                {% set titel = k.name %}
+                {% set beschr = k.art %}
+
+            {% elif 'Tagesgeldkonto' in k.art %}
+                {% set ziel_route = 'girokonto.girokonto' %}
+                {% set icon = k.icon %}
+                {% set saldo = salden.get(k.id, 0) %}
+                {% set titel = k.name %}
+                {% set beschr = k.art %}
+
+            {% elif 'Aktiendepot' in k.art %}
+                {% set ziel_route = 'aktien.aktien' %}
+                {% set icon = k.icon %}
+                {% set saldo = salden.get(k.id, 0) %}
+                {% set titel = k.name %}
+                {% set beschr = k.art %}
+
+            {% elif 'Verrechnungskonto' in k.art %}
+                {% set ziel_route = 'dividende.dividende' %}
+                {% set icon = k.icon %}
+                {% set saldo = salden.get(k.id, 0) %}
+                {% set titel = k.name %}
+                {% set beschr = k.art %}
+
+            {% else %}
+                {% set ziel_route = 'konten_konfig.konten_konfig' %}
+                {% set icon = k.icon %}
+                {% set saldo = salden.get(k.id, 0) %}
+                {% set titel = k.name %}
+                {% set beschr = k.art %}
+
+            {% endif %}
+        
+            <!-- url_for erstellt die URL automatisch, z.B. /aktien?Konto=1 -->
+            <!-- <a href="{{ url_for(ziel_route, Konto=k.id) }}" class="konto-feld">
+                <h3>{{ k.name }}</h3>
+                <p>Kategorie: {{ k.art }}</p>
+            </a> -->
+
+            <a class="kachel" href="{{ url_for(ziel_route, Konto=k.id) }}">
+            <div class="icon">{{ icon }} {{ saldo | template_euro }}</div>
+            <div class="titel">{{ titel }}</div>
+            <div class="beschr">{{ beschr }}</div>
+        </a>
+        
+        {% endfor %}
+    </div>
+</div>
+</body>
+</html>

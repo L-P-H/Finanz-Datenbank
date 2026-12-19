@@ -20,7 +20,7 @@ source Finanz-Datenbank/bin/activate
 pip install -r requirements.txt
 
 # 4. App starten
-python Finanzen.py
+python3 MAIN.py
 ```
 
 Dann im Browser öffnen: **http://127.0.0.1:5000**

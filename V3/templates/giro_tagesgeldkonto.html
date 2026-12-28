@@ -181,10 +181,20 @@
             <!-- value="{{ heute }}"" -->
         </label>
         <label>Name
-            <input type="text" name="name" placeholder="z. B. Rewe" optional>
+            <input type="text" name="name" list="name" placeholder="z. B. Rewe" optional>
+            <datalist id="name">
+                {% for n in namen_liste %}
+                    <option value="{{ n }}">
+                {% endfor %}
+            </datalist>
         </label>
         <label>Kategorie
-            <input type="text" name="kategorie" placeholder="z. B. Lebensmittel" optional>
+            <input type="text" name="kategorie" list="kategorie" placeholder="z. B. Lebensmittel" optional>
+            <datalist id="kategorie">
+                {% for kat in kategorien_liste %}
+                    <option value="{{ kat }}">
+                {% endfor %}
+            </datalist>
         </label>
         <label>Betrag (€)
             <input type="text" name="betrag" placeholder="-12,50" optional>

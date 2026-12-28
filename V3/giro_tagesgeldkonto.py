@@ -86,6 +86,22 @@ def girokonto():
 
         gehalt_vorsaetze = _berechne_gehalt_vorsaetze(db, Konto_id, jahre=2)
 
+        namen_liste = [
+            row[0].strip()
+            for row in (
+                db.query(BuchungGiroTagesgeldkonto.name).filter(BuchungGiroTagesgeldkonto.konten_info_id == Konto_id).distinct().order_by(BuchungGiroTagesgeldkonto.name.asc()).all()
+            )
+            if row[0] and row[0].strip()
+        ]
+
+        kategorien_liste = [
+            row[0].strip()
+            for row in (
+                db.query(BuchungGiroTagesgeldkonto.kategorie).filter(BuchungGiroTagesgeldkonto.konten_info_id == Konto_id).distinct().order_by(BuchungGiroTagesgeldkonto.kategorie.asc()).all()
+            )
+            if row[0] and row[0].strip()
+        ]
+
         return render_template(
             "giro_tagesgeldkonto.html",
             kontoart=Konto_art,
@@ -99,7 +115,9 @@ def girokonto():
             sortierung_name=sortierung_name,
             sortierung_id=sortierung_id,
             sortierung_kategorie=sortierung_kategorie,
-            sortierung_datum=sortierung_datum
+            sortierung_datum=sortierung_datum,
+            namen_liste=namen_liste,
+            kategorien_liste=kategorien_liste
         )
     except Exception as e:
         flash(f"Einträge wurden nicht gefunden: {e}", "error")
